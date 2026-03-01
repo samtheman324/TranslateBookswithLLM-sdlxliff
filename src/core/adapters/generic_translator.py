@@ -165,9 +165,9 @@ class GenericTranslator:
                         log_callback("translation_interrupted",
                             f"Translation interrupted at unit {i+1}/{total_units}")
 
-                    # Try to save partial output for TXT/SRT (fast reconstruction)
+                    # Try to save partial output for TXT/SRT/XLIFF (fast reconstruction)
                     # For EPUB, partial output may not be valid, so we skip reconstruction
-                    if self.adapter.format_name in ['txt', 'srt']:
+                    if self.adapter.format_name in ['txt', 'srt', 'xliff']:
                         try:
                             if log_callback:
                                 log_callback("reconstruct_partial", "Saving partial output before interruption")

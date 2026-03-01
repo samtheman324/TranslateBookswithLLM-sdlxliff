@@ -39,6 +39,7 @@ class SecureFileHandler:
     ALLOWED_EXTENSIONS: Set[str] = {
         # Primary supported formats (with dedicated processors)
         '.txt', '.epub', '.srt', '.docx',
+        '.xliff', '.xlf', '.sdlxliff',
         # Common text file extensions (will be processed as plain text)
         '.text', '.log', '.md', '.markdown', '.rst', '.asc',
         # Configuration/data files (text-based, can be translated)
@@ -69,6 +70,8 @@ class SecureFileHandler:
         'application/x-subrip',  # SRT files
         'text/srt',  # Alternative MIME type for SRT
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',  # DOCX files
+        'application/x-xliff+xml',  # XLIFF files
+        'application/xliff+xml',    # Alternative XLIFF MIME
         # Additional text MIME types
         'text/markdown',
         'text/x-markdown',
@@ -286,6 +289,9 @@ class SecureFileHandler:
                 '.epub': self._validate_epub_file,
                 '.srt': self._validate_srt_file,
                 '.docx': self._validate_docx_file,
+                '.xliff': self._validate_xliff_file,
+                '.xlf': self._validate_xliff_file,
+                '.sdlxliff': self._validate_xliff_file,
             }
 
             # Check if we have a dedicated validator for this extension
@@ -306,6 +312,8 @@ class SecureFileHandler:
                 return self._validate_docx_file(file_path)
             elif detected_type == 'srt':
                 return self._validate_srt_file(file_path)
+            elif detected_type == 'xliff':
+                return self._validate_xliff_file(file_path)
             elif detected_type == 'txt':
                 # Validated as readable text
                 result = self._validate_text_file(file_path)
@@ -555,6 +563,84 @@ class SecureFileHandler:
             return FileValidationResult(
                 is_valid=False,
                 error_message=f"DOCX validation failed: {str(e)}"
+            )
+
+    def _validate_xliff_file(self, file_path: Path) -> FileValidationResult:
+        """Validate XLIFF (1.x) file structure and content."""
+        warnings = []
+
+        try:
+            import xml.etree.ElementTree as ET
+
+            # Read file content
+            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                content = f.read()
+
+            if not content.strip():
+                return FileValidationResult(
+                    is_valid=False,
+                    error_message="Empty XLIFF file not allowed"
+                )
+
+            # Parse XML
+            try:
+                root = ET.fromstring(content)
+            except Exception as e:
+                return FileValidationResult(
+                    is_valid=False,
+                    error_message=f"XLIFF XML parsing failed: {str(e)}"
+                )
+
+            # Check root element name (handle namespaces)
+            tag_lower = root.tag.lower()
+            if "}" in tag_lower:
+                tag_lower = tag_lower.split("}", 1)[1]
+
+            if tag_lower != "xliff":
+                return FileValidationResult(
+                    is_valid=False,
+                    error_message="Invalid XLIFF file: root element is not <xliff>"
+                )
+
+            # Version check (support XLIFF 1.x only)
+            version = (root.get("version") or "").strip()
+            if version and not version.startswith("1."):
+                warnings.append(f"XLIFF version '{version}' detected (only 1.x officially supported)")
+
+            # Count trans-unit elements
+            trans_unit_count = 0
+            for elem in root.iter():
+                name = elem.tag.lower()
+                if "}" in name:
+                    name = name.split("}", 1)[1]
+                if name == "trans-unit":
+                    trans_unit_count += 1
+
+            if trans_unit_count == 0:
+                return FileValidationResult(
+                    is_valid=False,
+                    error_message="XLIFF file contains no <trans-unit> elements"
+                )
+
+            # Check for suspicious content using same heuristics as text files
+            content_lower = content.lower()
+            found_patterns = []
+            for pattern in self.SUSPICIOUS_PATTERNS:
+                if pattern in content_lower:
+                    found_patterns.append(pattern)
+
+            if found_patterns:
+                return FileValidationResult(
+                    is_valid=False,
+                    error_message=f"Suspicious content detected in XLIFF: {', '.join(found_patterns[:3])}"
+                )
+
+            return FileValidationResult(is_valid=True, warnings=warnings)
+
+        except Exception as e:
+            return FileValidationResult(
+                is_valid=False,
+                error_message=f"XLIFF validation failed: {str(e)}"
             )
 
     def _cleanup_temp_file(self, temp_path: Path) -> None:

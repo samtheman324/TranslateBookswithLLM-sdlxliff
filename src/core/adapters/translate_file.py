@@ -18,6 +18,7 @@ from .generic_translator import GenericTranslator
 from .txt_adapter import TxtAdapter
 from .srt_adapter import SrtAdapter
 from .epub_adapter import EpubAdapter
+from .xliff_adapter import XliffAdapter
 from .exceptions import UnsupportedFormatError
 from src.utils.file_detector import detect_file_type, detect_file_type_by_content
 
@@ -210,13 +211,14 @@ async def translate_file(
     adapter_map = {
         'txt': TxtAdapter,
         'srt': SrtAdapter,
+        'xliff': XliffAdapter,
         # Note: 'epub' uses legacy path above
         # Note: 'docx' uses legacy path above
     }
 
     adapter_class = adapter_map.get(detected_type)
     if not adapter_class:
-        supported = ', '.join(['txt', 'srt', 'epub', 'docx'])
+        supported = ', '.join(['txt', 'srt', 'epub', 'docx', 'xliff'])
         raise UnsupportedFormatError(
             f"Unsupported file format: {detected_type}. Supported formats: {supported}"
         )
@@ -278,7 +280,7 @@ def get_file_type_from_path(filepath: str) -> str:
         filepath: Path to the file
 
     Returns:
-        File type string: 'txt', 'srt', 'epub', or 'unknown'
+        File type string: 'txt', 'srt', 'epub', 'docx', 'xliff', or 'unknown'
     """
     _, ext = os.path.splitext(filepath.lower())
 
@@ -287,6 +289,9 @@ def get_file_type_from_path(filepath: str) -> str:
         '.srt': 'srt',
         '.epub': 'epub',
         '.docx': 'docx',
+        '.xliff': 'xliff',
+        '.xlf': 'xliff',
+        '.sdlxliff': 'xliff',
     }
 
     return type_map.get(ext, 'unknown')
@@ -339,6 +344,7 @@ async def build_translated_output(
         'txt': TxtAdapter,
         'srt': SrtAdapter,
         'epub': EpubAdapter,
+        'xliff': XliffAdapter,
         # Note: docx doesn't support checkpoint reconstruction yet
     }
 

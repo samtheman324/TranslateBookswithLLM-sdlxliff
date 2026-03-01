@@ -64,7 +64,7 @@ def create_security_blueprint(output_dir):
                     "details": "File validation failed"
                 }), 400
 
-            # Determine file type
+            # Determine file type (basic classification, precise type is detected server-side)
             original_filename = file.filename.lower()
             if original_filename.endswith('.epub'):
                 file_type = "epub"
@@ -72,6 +72,12 @@ def create_security_blueprint(output_dir):
                 file_type = "srt"
             elif original_filename.endswith('.docx'):
                 file_type = "docx"
+            elif (
+                original_filename.endswith('.xliff')
+                or original_filename.endswith('.xlf')
+                or original_filename.endswith('.sdlxliff')
+            ):
+                file_type = "xliff"
             else:
                 file_type = "txt"
 

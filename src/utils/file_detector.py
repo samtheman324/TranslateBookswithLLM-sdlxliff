@@ -15,7 +15,7 @@ import zipfile
 from typing import Literal, Optional, Tuple
 from pathlib import Path
 
-FileType = Literal["txt", "epub", "srt", "docx"]
+FileType = Literal["txt", "epub", "srt", "docx", "xliff"]
 
 # Known text file extensions that should be treated as plain text
 KNOWN_TEXT_EXTENSIONS = {
@@ -28,7 +28,10 @@ KNOWN_TEXT_EXTENSIONS = {
 PROCESSOR_EXTENSIONS = {
     '.epub': 'epub',
     '.srt': 'srt',
-    '.docx': 'docx'
+    '.docx': 'docx',
+    '.xliff': 'xliff',
+    '.xlf': 'xliff',
+    '.sdlxliff': 'xliff',
 }
 
 
@@ -70,7 +73,7 @@ def detect_file_type(file_path: str) -> FileType:
     # Could not determine type
     raise ValueError(
         f"Cannot determine file type for: {ext}. "
-        f"Supported types: .txt, .epub, .srt, .docx, "
+        f"Supported types: .txt, .epub, .srt, .docx, .xliff, .xlf, .sdlxliff, "
         f"or plain text files with any extension."
     )
 
@@ -196,6 +199,10 @@ def _detect_text_format(file_path: str) -> Optional[FileType]:
         if content is None:
             return None
 
+        # Check for XLIFF format (XML with <xliff> root, typically version 1.2)
+        if _is_xliff_format(content):
+            return 'xliff'
+
         # Check for SRT format
         if _is_srt_format(content):
             return 'srt'
@@ -284,6 +291,55 @@ def _is_srt_format(content: str) -> bool:
 
     # Need at least 2 timecode patterns and corresponding numbers to be confident
     return timecode_matches >= 2 and number_matches >= 2
+
+
+def _is_xliff_format(content: str) -> bool:
+    """
+    Check if content appears to be XLIFF (version 1.x) XML.
+
+    Heuristics:
+    - Contains an <xliff> root element
+    - Optionally checks for version="1.2" attribute
+    """
+    # Quick check to avoid expensive parsing on non-XML content
+    if "<xliff" not in content.lower():
+        return False
+
+    try:
+        # Try standard library XML parser first
+        import xml.etree.ElementTree as ET  # type: ignore
+
+        try:
+            root = ET.fromstring(content)
+        except Exception:
+            # Fallback to lxml if available (more forgiving)
+            try:
+                from lxml import etree as _etree  # type: ignore
+
+                root = _etree.fromstring(content.encode("utf-8"))
+            except Exception:
+                return False
+
+        if root is None:
+            return False
+
+        # Extract local tag name (handles namespaces like {ns}xliff)
+        tag_lower = root.tag.lower()
+        if "}" in tag_lower:
+            tag_lower = tag_lower.split("}", 1)[1]
+
+        if tag_lower != "xliff":
+            return False
+
+        # If version attribute is present, accept 1.x (1.2 most common)
+        version = (root.get("version") or "").strip()
+        if version and not version.startswith("1."):
+            # Currently we only officially support XLIFF 1.x
+            return False
+
+        return True
+    except Exception:
+        return False
 
 
 def _is_readable_text(content: str) -> bool:

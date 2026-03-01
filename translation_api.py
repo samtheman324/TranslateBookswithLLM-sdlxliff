@@ -224,7 +224,7 @@ def start_server():
         logger.info("=" * 50)
         logger.info("")
         logger.info(f"  Ollama Endpoint: {DEFAULT_OLLAMA_API_ENDPOINT}")
-        logger.info(f"  Supported formats: .txt, .epub, .srt")
+        logger.info(f"  Supported formats: .txt, .epub, .srt, .docx, .xliff, .sdlxliff")
         logger.info("")
 
         # Test Ollama connection at startup
