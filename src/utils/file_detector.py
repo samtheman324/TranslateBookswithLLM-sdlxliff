@@ -15,7 +15,7 @@ import zipfile
 from typing import Literal, Optional, Tuple
 from pathlib import Path
 
-FileType = Literal["txt", "epub", "srt", "docx", "xliff"]
+FileType = Literal["txt", "epub", "srt", "docx", "xliff", "sdlxliff"]
 
 # Known text file extensions that should be treated as plain text
 KNOWN_TEXT_EXTENSIONS = {
@@ -31,7 +31,7 @@ PROCESSOR_EXTENSIONS = {
     '.docx': 'docx',
     '.xliff': 'xliff',
     '.xlf': 'xliff',
-    '.sdlxliff': 'xliff',
+    '.sdlxliff': 'sdlxliff',
 }
 
 
@@ -199,6 +199,10 @@ def _detect_text_format(file_path: str) -> Optional[FileType]:
         if content is None:
             return None
 
+        # Check for SDLXLIFF format (SDL Trados; must be checked before generic XLIFF)
+        if _is_sdlxliff_format(content):
+            return 'sdlxliff'
+
         # Check for XLIFF format (XML with <xliff> root, typically version 1.2)
         if _is_xliff_format(content):
             return 'xliff'
@@ -291,6 +295,18 @@ def _is_srt_format(content: str) -> bool:
 
     # Need at least 2 timecode patterns and corresponding numbers to be confident
     return timecode_matches >= 2 and number_matches >= 2
+
+
+def _is_sdlxliff_format(content: str) -> bool:
+    """
+    Check if content appears to be an SDL SDLXLIFF file.
+
+    SDLXLIFF files have an <xliff> root element AND declare the SDL namespace
+    (http://sdl.com/FileTypes/SdlXliff/1.0).
+    """
+    if "<xliff" not in content.lower():
+        return False
+    return "sdl.com/FileTypes/SdlXliff" in content
 
 
 def _is_xliff_format(content: str) -> bool:

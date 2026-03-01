@@ -167,7 +167,7 @@ class GenericTranslator:
 
                     # Try to save partial output for TXT/SRT/XLIFF (fast reconstruction)
                     # For EPUB, partial output may not be valid, so we skip reconstruction
-                    if self.adapter.format_name in ['txt', 'srt', 'xliff']:
+                    if self.adapter.format_name in ['txt', 'srt', 'xliff', 'sdlxliff']:
                         try:
                             if log_callback:
                                 log_callback("reconstruct_partial", "Saving partial output before interruption")

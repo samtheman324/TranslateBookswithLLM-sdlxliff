@@ -76,7 +76,7 @@ function getTranslationConfig(file) {
         tts_bitrate: ttsEnabled ? (DomHelpers.getValue('ttsBitrate') || '64k') : '64k'
     };
 
-    if (file.fileType === 'epub' || file.fileType === 'srt' || file.fileType === 'xliff') {
+    if (file.fileType === 'epub' || file.fileType === 'srt' || file.fileType === 'xliff' || file.fileType === 'sdlxliff') {
         config.file_path = file.filePath;
     } else {
         if (file.content) {

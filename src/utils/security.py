@@ -291,7 +291,7 @@ class SecureFileHandler:
                 '.docx': self._validate_docx_file,
                 '.xliff': self._validate_xliff_file,
                 '.xlf': self._validate_xliff_file,
-                '.sdlxliff': self._validate_xliff_file,
+                '.sdlxliff': self._validate_sdlxliff_file,
             }
 
             # Check if we have a dedicated validator for this extension
@@ -312,6 +312,8 @@ class SecureFileHandler:
                 return self._validate_docx_file(file_path)
             elif detected_type == 'srt':
                 return self._validate_srt_file(file_path)
+            elif detected_type == 'sdlxliff':
+                return self._validate_sdlxliff_file(file_path)
             elif detected_type == 'xliff':
                 return self._validate_xliff_file(file_path)
             elif detected_type == 'txt':
@@ -641,6 +643,43 @@ class SecureFileHandler:
             return FileValidationResult(
                 is_valid=False,
                 error_message=f"XLIFF validation failed: {str(e)}"
+            )
+
+    def _validate_sdlxliff_file(self, file_path: Path) -> FileValidationResult:
+        """Validate SDL SDLXLIFF file structure and content."""
+        warnings = []
+
+        try:
+            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                content = f.read()
+
+            if not content.strip():
+                return FileValidationResult(
+                    is_valid=False,
+                    error_message="Empty SDLXLIFF file not allowed"
+                )
+
+            # Verify SDL namespace is present
+            if "sdl.com/FileTypes/SdlXliff" not in content:
+                return FileValidationResult(
+                    is_valid=False,
+                    error_message="Invalid SDLXLIFF file: missing SDL namespace declaration"
+                )
+
+            # Reuse the XLIFF structural validation (root element, trans-units, etc.)
+            xliff_result = self._validate_xliff_file(file_path)
+            if not xliff_result.is_valid:
+                return xliff_result
+
+            if xliff_result.warnings:
+                warnings.extend(xliff_result.warnings)
+
+            return FileValidationResult(is_valid=True, warnings=warnings)
+
+        except Exception as e:
+            return FileValidationResult(
+                is_valid=False,
+                error_message=f"SDLXLIFF validation failed: {str(e)}"
             )
 
     def _cleanup_temp_file(self, temp_path: Path) -> None:
