@@ -19,6 +19,7 @@ from .txt_adapter import TxtAdapter
 from .srt_adapter import SrtAdapter
 from .epub_adapter import EpubAdapter
 from .xliff_adapter import XliffAdapter
+from .sdlxliff_adapter import SdlxliffAdapter
 
 # Unified translation entry point (Phase 6)
 from .translate_file import translate_file, get_file_type_from_path, build_translated_output
@@ -56,6 +57,7 @@ __all__ = [
     'SrtAdapter',
     'EpubAdapter',
     'XliffAdapter',
+    'SdlxliffAdapter',
 
     # Unified translation entry point (Phase 6)
     'translate_file',

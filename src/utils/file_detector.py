@@ -15,7 +15,7 @@ import zipfile
 from typing import Literal, Optional, Tuple
 from pathlib import Path
 
-FileType = Literal["txt", "epub", "srt", "docx", "xliff"]
+FileType = Literal["txt", "epub", "srt", "docx", "xliff", "sdlxliff"]
 
 # Known text file extensions that should be treated as plain text
 KNOWN_TEXT_EXTENSIONS = {
@@ -31,7 +31,7 @@ PROCESSOR_EXTENSIONS = {
     '.docx': 'docx',
     '.xliff': 'xliff',
     '.xlf': 'xliff',
-    '.sdlxliff': 'xliff',
+    '.sdlxliff': 'sdlxliff',
 }
 
 

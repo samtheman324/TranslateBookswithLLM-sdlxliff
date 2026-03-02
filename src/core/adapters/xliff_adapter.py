@@ -1,7 +1,7 @@
 """
 XLIFF 1.2 format adapter for the generic translation system.
 
-This adapter handles XLIFF/SDLXLIFF files by:
+This adapter handles standard XLIFF 1.2 files (.xliff, .xlf) by:
 1. Parsing the XLIFF XML document
 2. Treating each <trans-unit> <source> as a translation unit
 3. Storing translated text in memory
@@ -9,8 +9,8 @@ This adapter handles XLIFF/SDLXLIFF files by:
 5. Supporting resume from checkpoint via unit_index metadata
 
 Notes:
-- This implementation targets XLIFF 1.2 documents, including SDLXLIFF files,
-  which are XLIFF 1.2 compatible with additional vendor-specific data.
+- This implementation targets standard XLIFF 1.2 documents.
+- For SDLXLIFF files (SDL Trados format), use sdlxliff_adapter.py instead.
 - The adapter focuses on text content inside <source> elements and writes
   plain translated text into corresponding <target> elements.
 """
@@ -26,11 +26,13 @@ from .translation_unit import TranslationUnit
 
 class XliffAdapter(FormatAdapter):
     """
-    Adapter for XLIFF 1.2 (.xliff, .xlf, .sdlxliff) files.
+    Adapter for standard XLIFF 1.2 (.xliff, .xlf) files.
 
     Each <trans-unit> element becomes a single TranslationUnit whose content
     is the textual content of its <source> element. Translations are written
     back into <target> elements when reconstructing the output file.
+
+    Note: For SDLXLIFF files, use SdlxliffAdapter instead.
     """
 
     def __init__(self, input_file_path: str, output_file_path: str, config: Dict[str, Any]):

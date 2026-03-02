@@ -314,6 +314,8 @@ class SecureFileHandler:
                 return self._validate_srt_file(file_path)
             elif detected_type == 'xliff':
                 return self._validate_xliff_file(file_path)
+            elif detected_type == 'sdlxliff':
+                return self._validate_xliff_file(file_path)
             elif detected_type == 'txt':
                 # Validated as readable text
                 result = self._validate_text_file(file_path)

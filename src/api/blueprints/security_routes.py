@@ -72,10 +72,11 @@ def create_security_blueprint(output_dir):
                 file_type = "srt"
             elif original_filename.endswith('.docx'):
                 file_type = "docx"
+            elif original_filename.endswith('.sdlxliff'):
+                file_type = "sdlxliff"
             elif (
                 original_filename.endswith('.xliff')
                 or original_filename.endswith('.xlf')
-                or original_filename.endswith('.sdlxliff')
             ):
                 file_type = "xliff"
             else:
