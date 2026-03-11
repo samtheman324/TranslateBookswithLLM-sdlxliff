@@ -148,7 +148,7 @@ class GeminiProvider(LLMProvider):
                 }]
             }],
             "generationConfig": {
-                "temperature": 0.7,
+                "temperature": self._temperature if hasattr(self, '_temperature') and self._temperature is not None else 0.7,
                 **self._get_thinking_config()
             }
         }

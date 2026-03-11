@@ -6,6 +6,7 @@ from prompts.examples import (build_placeholder_section,
 from src.config import (INPUT_TAG_IN, INPUT_TAG_OUT, TRANSLATE_TAG_IN,
                         TRANSLATE_TAG_OUT, PLACEHOLDER_PREFIX, PLACEHOLDER_SUFFIX,
                         create_placeholder)
+from src.utils.termbase import find_relevant_terms, format_termbase_section
 
 # Tags for placeholder correction responses
 CORRECTED_TAG_IN = "<CORRECTED_TAG_IN>"
@@ -177,6 +178,11 @@ def generate_translation_prompt(
     # Extract custom instructions if provided
     custom_instructions = prompt_options.get('custom_instructions', '')
 
+    # Build termbase section – filter to terms that appear in this chunk
+    termbase_data = prompt_options.get('termbase', [])
+    relevant_terms = find_relevant_terms(main_content, termbase_data) if termbase_data else []
+    termbase_section = format_termbase_section(relevant_terms)
+
     # Get target-language-specific example text for output format
     example_texts = {
         "chinese": "您翻译的文本在这里" if not has_placeholders else f"您翻译的文本在这里，所有{TAG0}标记都精确保留",
@@ -215,6 +221,7 @@ def generate_translation_prompt(
 
     # Build custom instructions section
     custom_instructions_section = ""
+    termbase_block = f"\n\n{termbase_section}" if termbase_section else ""
     if custom_instructions and custom_instructions.strip():
         custom_instructions_section = f"""# ⚠️ MANDATORY STYLE INSTRUCTIONS - ABSOLUTE PRIORITY ⚠️
 
@@ -251,7 +258,7 @@ If unsure between literal and natural phrasing: **choose natural**.
 - Keep the exact text layout, spacing, line breaks, and indentation
 - **WRITE YOUR TRANSLATION IN {target_language.upper()} - THIS IS MANDATORY**
 {optional_sections}
-{placeholder_section}
+{placeholder_section}{termbase_block}
 
 # FINAL REMINDER: YOUR OUTPUT LANGUAGE
 

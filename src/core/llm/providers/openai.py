@@ -103,6 +103,9 @@ class OpenAICompatibleProvider(LLMProvider):
                 "enable_thinking": False
             }
         }
+        # Inject temperature if set by dual-pass or other callers
+        if hasattr(self, '_temperature') and self._temperature is not None:
+            payload["temperature"] = self._temperature
 
         client = await self._get_client()
         for attempt in range(MAX_TRANSLATION_ATTEMPTS):

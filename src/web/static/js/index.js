@@ -39,6 +39,7 @@ import { TranslationTracker } from './translation/translation-tracker.js';
 import { BatchController } from './translation/batch-controller.js';
 import { ProgressManager } from './translation/progress-manager.js';
 import { ResumeManager } from './translation/resume-manager.js';
+import { DualPassManager } from './translation/dual-pass.js';
 
 // ========================================
 // Utilities
@@ -404,10 +405,13 @@ async function initializeModules() {
     // 6. TTS Manager
     TTSManager.initialize();
 
-    // 7. Lifecycle management
+    // 7. Dual-Pass Manager
+    DualPassManager.initialize(WebSocketManager);
+
+    // 8. Lifecycle management
     LifecycleManager.initialize();
 
-    // 8. Wire up events
+    // 9. Wire up events
     wireModuleEvents();
 }
 
@@ -506,6 +510,14 @@ window.toggleSelectAll = FileManager.toggleSelectAll.bind(FileManager);
 window.refreshTTSProviders = TTSManager.loadProvidersInfo.bind(TTSManager);
 window.refreshGPUStatus = TTSManager.loadGPUStatus.bind(TTSManager);
 window.deleteVoicePrompt = TTSManager.deleteVoicePrompt.bind(TTSManager);
+
+// Dual-Pass functions
+window.toggleDualPassSection = DualPassManager.toggleSection;
+window.handleDualPassFileSelect = DualPassManager.handleFileSelect;
+window.startDualPass = DualPassManager.startDualPass;
+window.continueDualPassPass2 = DualPassManager.continuePass2;
+window.cancelDualPass = DualPassManager.cancelDualPass;
+window.refreshDualPassModels = DualPassManager.refreshDualPassModels;
 
 // ========================================
 // TTS (Audiobook) Generation

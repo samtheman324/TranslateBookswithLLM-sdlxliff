@@ -57,6 +57,11 @@ export const WebSocketManager = {
             console.log('TTS update:', data.status, '-', data.message);
             this.emit('tts_update', data);
         });
+
+        // Dual-pass events
+        socket.on('dual_pass_progress', (data) => {
+            this.emit('dual_pass_progress', data);
+        });
     },
 
     /**

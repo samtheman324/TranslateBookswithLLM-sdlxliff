@@ -134,6 +134,23 @@ export const FormManager = {
             });
         }
 
+        // Termbase upload button → open hidden file picker
+        const termbaseUploadBtn = DomHelpers.getElement('termbaseUploadBtn');
+        const termbaseFileInput = DomHelpers.getElement('termbaseFileInput');
+        if (termbaseUploadBtn && termbaseFileInput) {
+            termbaseUploadBtn.addEventListener('click', () => termbaseFileInput.click());
+            termbaseFileInput.addEventListener('change', () => {
+                const file = termbaseFileInput.files && termbaseFileInput.files[0];
+                if (file) this.uploadTermbase(file);
+            });
+        }
+
+        // Termbase clear button
+        const termbaseClearBtn = DomHelpers.getElement('termbaseClearBtn');
+        if (termbaseClearBtn) {
+            termbaseClearBtn.addEventListener('click', () => this.clearTermbase());
+        }
+
         // Reset button
         const resetBtn = DomHelpers.getElement('resetBtn');
         if (resetBtn) {
@@ -540,6 +557,54 @@ export const FormManager = {
     },
 
     /**
+     * Upload a termbase CSV to the server and store the returned path in state.
+     * @param {File} file - The CSV file selected by the user
+     */
+    async uploadTermbase(file) {
+        const statusEl = DomHelpers.getElement('termbaseStatus');
+        const filenameEl = DomHelpers.getElement('termbaseFilename');
+        const clearBtn = DomHelpers.getElement('termbaseClearBtn');
+
+        if (statusEl) statusEl.textContent = 'Uploading…';
+        try {
+            const result = await ApiClient.uploadTermbase(file);
+            StateManager.setState('termbase.path', result.file_path);
+            if (filenameEl) {
+                filenameEl.value = file.name;
+                filenameEl.style.color = 'var(--text-dark)';
+            }
+            if (statusEl) statusEl.textContent = `✅ ${result.term_count} term(s) loaded`;
+            if (clearBtn) clearBtn.style.display = '';
+            console.log('[Termbase] Uploaded:', result.file_path, result.term_count, 'terms');
+        } catch (err) {
+            StateManager.setState('termbase.path', '');
+            if (filenameEl) { filenameEl.value = ''; filenameEl.style.color = 'var(--text-muted-light)'; }
+            if (statusEl) statusEl.textContent = `❌ Upload failed: ${err.message}`;
+            if (clearBtn) clearBtn.style.display = 'none';
+            console.error('[Termbase] Upload error:', err);
+        }
+        // Reset the file input so the same file can be re-uploaded
+        const fileInput = DomHelpers.getElement('termbaseFileInput');
+        if (fileInput) fileInput.value = '';
+    },
+
+    /**
+     * Clear the currently loaded termbase.
+     */
+    clearTermbase() {
+        StateManager.setState('termbase.path', '');
+        const filenameEl = DomHelpers.getElement('termbaseFilename');
+        const statusEl = DomHelpers.getElement('termbaseStatus');
+        const clearBtn = DomHelpers.getElement('termbaseClearBtn');
+        if (filenameEl) { filenameEl.value = ''; filenameEl.style.color = 'var(--text-muted-light)'; filenameEl.placeholder = 'No termbase loaded'; }
+        if (statusEl) statusEl.textContent = '';
+        if (clearBtn) clearBtn.style.display = 'none';
+        const fileInput = DomHelpers.getElement('termbaseFileInput');
+        if (fileInput) fileInput.value = '';
+        console.log('[Termbase] Cleared');
+    },
+
+    /**
      * Reset form to default state
      */
     async resetForm() {
@@ -685,6 +750,8 @@ export const FormManager = {
                 refine: DomHelpers.getElement('refineTranslation')?.checked || false,
                 custom_instruction_file: DomHelpers.getValue('customInstructionSelect') || ''
             },
+            // Termbase path (server-side path of the uploaded CSV, empty = none)
+            termbase_path: StateManager.getState('termbase.path') || '',
             // Bilingual output (original + translation interleaved)
             bilingual_output: DomHelpers.getElement('bilingualMode')?.checked || false,
             // TTS configuration

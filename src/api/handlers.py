@@ -254,6 +254,33 @@ async def perform_actual_translation(translation_id, config, state_manager, outp
             # For translation prompts (new)
             config['prompt_options']['custom_instructions'] = custom_instructions_content
 
+        # Load termbase if a path was supplied
+        termbase_path = config.get('termbase_path', '')
+        if termbase_path:
+            try:
+                from src.utils.termbase import load_termbase
+                # Security: ensure the path is inside the uploads directory
+                tb_path = Path(termbase_path).resolve()
+                uploads_dir = (Path(output_dir) / 'uploads').resolve()
+                tb_path.relative_to(uploads_dir)   # raises ValueError if outside
+
+                termbase_entries = load_termbase(str(tb_path))
+                if termbase_entries:
+                    if 'prompt_options' not in config:
+                        config['prompt_options'] = {}
+                    config['prompt_options']['termbase'] = termbase_entries
+                    _log_message_callback("termbase_loaded",
+                        f"📚 Termbase loaded: {len(termbase_entries)} term(s)")
+                else:
+                    _log_message_callback("termbase_empty",
+                        "⚠️ Termbase CSV contained no valid term rows — skipping")
+            except ValueError:
+                _log_message_callback("termbase_security_error",
+                    "⚠️ Termbase path is outside the uploads directory — skipping")
+            except Exception as e:
+                _log_message_callback("termbase_error",
+                    f"⚠️ Failed to load termbase: {e}")
+
         # Use unified adapter-based translation
         await translate_file(
             input_filepath=input_path_for_translate_module,

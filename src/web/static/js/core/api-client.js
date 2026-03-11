@@ -375,6 +375,28 @@ export const ApiClient = {
     },
 
     // ========================================
+    // Termbase Operations
+    // ========================================
+
+    /**
+     * Upload a termbase CSV file.
+     * @param {File} file - The CSV file to upload
+     * @returns {Promise<Object>} { success, file_path, filename, term_count }
+     */
+    async uploadTermbase(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        return await fetch('/api/upload-termbase', {
+            method: 'POST',
+            body: formData
+        }).then(async (res) => {
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Termbase upload failed');
+            return data;
+        });
+    },
+
+    // ========================================
     // TTS (Text-to-Speech) Operations
     // ========================================
 

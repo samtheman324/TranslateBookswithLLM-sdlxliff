@@ -40,8 +40,24 @@
             </div>
         </header>
 
+        <!-- Workflow Tab Switcher -->
+        <div style="display: flex; justify-content: center; margin-bottom: 25px;">
+            <div style="display: inline-flex; background: var(--background-light); border-radius: 1rem; padding: 6px; box-shadow: 2px 2px 8px var(--shadow-dark), -2px -2px 8px var(--shadow-light); gap: 6px;">
+                <button id="tabSinglePass" onclick="switchWorkflow('single')"
+                        style="padding: 12px 32px; border-radius: 0.75rem; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.2s; background: var(--primary-light); color: white; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(54,118,216,0.4);">
+                    <span class="material-symbols-outlined" style="font-size: 1.2rem;">translate</span>
+                    Single Pass
+                </button>
+                <button id="tabDualPass" onclick="switchWorkflow('dual')"
+                        style="padding: 12px 32px; border-radius: 0.75rem; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.2s; background: transparent; color: var(--text-muted-light); display: flex; align-items: center; gap: 8px; box-shadow: none;">
+                    <span class="material-symbols-outlined" style="font-size: 1.2rem;">auto_fix_high</span>
+                    Dual Pass (SDLXLIFF)
+                </button>
+            </div>
+        </div>
+
         <!-- Main Translation Configuration Card -->
-        <div class="main-card">
+        <div class="main-card" id="singlePassCard">
             <div class="card-body">
                 <!-- Languages Row -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
@@ -411,6 +427,36 @@
                             Select custom instructions from the <code>Custom_Instructions/</code> folder. You can add your own <code>.txt</code> files to this folder to create new instruction presets. These instructions will be injected into translation and refinement prompts to guide the LLM's behavior (e.g., formal tone, literal translation, etc.).
                         </p>
                     </div>
+
+                    <!-- Termbase -->
+                    <div class="form-group" style="margin-bottom: 0; margin-top: 15px;">
+                        <label style="font-weight: 600; color: var(--text-dark); margin-bottom: 5px; display: block;">
+                            Termbase (Glossary)
+                        </label>
+                        <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 5px;">
+                            <input type="text" id="termbaseFilename" class="form-control"
+                                   placeholder="No termbase loaded"
+                                   readonly
+                                   style="flex: 1; margin-bottom: 0; cursor: default; background: var(--bg-light); color: var(--text-muted-light);" />
+                            <button type="button" id="termbaseUploadBtn" class="btn btn-sm"
+                                    style="padding: 6px 10px; background: var(--bg-light); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; white-space: nowrap;"
+                                    title="Upload termbase CSV">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                Browse
+                            </button>
+                            <button type="button" id="termbaseClearBtn" class="btn btn-sm"
+                                    style="padding: 6px 10px; background: var(--bg-light); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; display: none;"
+                                    title="Remove termbase">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </div>
+                        <!-- Hidden file input for CSV selection -->
+                        <input type="file" id="termbaseFileInput" accept=".csv" style="display: none;" />
+                        <div id="termbaseStatus" style="font-size: 0.8125rem; color: var(--text-muted-light); margin-top: 4px;"></div>
+                        <p style="margin: 5px 0 0 0; font-size: 0.8125rem; color: var(--text-muted-light);">
+                            Upload a CSV glossary with three columns: <strong>German term</strong>, <strong>required English translation</strong>, <strong>notes</strong>. When a source term appears in a chunk, the LLM is instructed to use the approved translation.
+                        </p>
+                    </div>
                 </div>
 
                 <!-- File Info Section (Batch Files) -->
@@ -552,7 +598,7 @@
         </div>
 
         <!-- File Management Section -->
-        <div class="main-card" style="margin-top: 30px;">
+        <div class="main-card" id="topFileManagementCard" style="margin-top: 30px;">
             <div class="card-header">
                 <span class="material-symbols-outlined">folder_open</span>
                 <h2>File Management</h2>
@@ -612,6 +658,381 @@
                 </div>
             </div>
         </div>
+
+        <!-- ═══════════════════════════════════════════════════════════
+             Dual-Pass Workflow (SDLXLIFF)
+             ═══════════════════════════════════════════════════════════ -->
+        <div class="main-card" id="dualPassCard" style="margin-top: 30px; display: none; max-width: 1200px; margin-left: auto; margin-right: auto;">
+            <div class="card-header">
+                <span class="material-symbols-outlined">auto_fix_high</span>
+                <h2>Dual-Pass Workflow (SDLXLIFF)</h2>
+            </div>
+
+            <div id="dualPassSection" class="card-body">
+                <p style="color: var(--text-muted-light); font-size: 0.875rem; margin-bottom: 20px;">
+                    Automated two-pass pipeline: <strong>Pass 1</strong> translates the German source to English, then <strong>Pass 2</strong> surgically polishes the draft using surrounding context. Generates an audit CSV.
+                </p>
+
+                <!-- ── Settings (Provider / API) for Dual-Pass ── -->
+                <div class="prompt-options-toggle" onclick="toggleDualPassSettings()" style="margin-bottom: 0;">
+                    <span style="display: flex; align-items: center; gap: 0.75rem;">
+                        <span class="material-symbols-outlined">tune</span>
+                        <span>Provider &amp; API Settings</span>
+                    </span>
+                    <span id="dualPassSettingsIcon" class="material-symbols-outlined">expand_more</span>
+                </div>
+
+                <div id="dualPassSettingsSection" class="hidden" style="margin-bottom: 20px;">
+                    <!-- Provider + API Settings Row -->
+                    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 15px; margin-bottom: 15px; align-items: end;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>AI Provider</label>
+                            <div class="neu-inset-light">
+                                <select class="form-control" id="dpLlmProvider" onchange="dpUpdateProviderUI()">
+                                    <option value="ollama">Ollama (Local)</option>
+                                    <option value="poe">Poe (Multi-Provider)</option>
+                                    <option value="deepseek">DeepSeek (Cloud API)</option>
+                                    <option value="mistral">Mistral (Cloud API)</option>
+                                    <option value="gemini">Gemini (Cloud)</option>
+                                    <option value="openai" selected>OpenAI-Compatible</option>
+                                    <option value="openrouter">OpenRouter (200+ models)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Ollama Endpoint -->
+                        <div class="form-group" id="dpOllamaSettings" style="display: none; margin-bottom: 0;">
+                            <label>API Endpoint</label>
+                            <div class="neu-inset-light">
+                                <input type="text" class="form-control" id="dpApiEndpoint" value="http://localhost:11434/api/generate">
+                            </div>
+                        </div>
+
+                        <!-- Gemini API Key -->
+                        <div class="form-group" id="dpGeminiSettings" style="display: none; margin-bottom: 0;">
+                            <label>API Key</label>
+                            <div class="neu-inset-light">
+                                <input type="password" class="form-control" id="dpGeminiApiKey" placeholder="Enter Gemini API key" autocomplete="new-password">
+                            </div>
+                        </div>
+
+                        <!-- OpenAI API Key -->
+                        <div class="form-group" id="dpOpenaiApiKeyGroup" style="margin-bottom: 0;">
+                            <label>API Key</label>
+                            <div class="neu-inset-light">
+                                <input type="password" class="form-control" id="dpOpenaiApiKey" placeholder="Enter OpenAI API key" autocomplete="new-password">
+                            </div>
+                        </div>
+
+                        <!-- OpenRouter API Key -->
+                        <div class="form-group" id="dpOpenrouterSettings" style="display: none; margin-bottom: 0;">
+                            <label>API Key</label>
+                            <div class="neu-inset-light">
+                                <input type="password" class="form-control" id="dpOpenrouterApiKey" placeholder="sk-or-v1-..." autocomplete="new-password">
+                            </div>
+                        </div>
+
+                        <!-- Mistral API Key -->
+                        <div class="form-group" id="dpMistralSettings" style="display: none; margin-bottom: 0;">
+                            <label>API Key</label>
+                            <div class="neu-inset-light">
+                                <input type="password" class="form-control" id="dpMistralApiKey" placeholder="Enter Mistral API key" autocomplete="new-password">
+                            </div>
+                        </div>
+
+                        <!-- DeepSeek API Key -->
+                        <div class="form-group" id="dpDeepseekSettings" style="display: none; margin-bottom: 0;">
+                            <label>API Key</label>
+                            <div class="neu-inset-light">
+                                <input type="password" class="form-control" id="dpDeepseekApiKey" placeholder="Enter DeepSeek API key" autocomplete="new-password">
+                            </div>
+                        </div>
+
+                        <!-- Poe API Key -->
+                        <div class="form-group" id="dpPoeSettings" style="display: none; margin-bottom: 0;">
+                            <label>API Key</label>
+                            <div class="neu-inset-light">
+                                <input type="password" class="form-control" id="dpPoeApiKey" placeholder="Get key at poe.com/api_key" autocomplete="new-password">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- OpenAI Endpoint Row -->
+                    <div id="dpOpenaiEndpointRow" style="margin-bottom: 15px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>API Endpoint</label>
+                            <div class="neu-inset-light">
+                                <input type="text" class="form-control" id="dpOpenaiEndpoint" value="http://localhost:1234/v1/chat/completions" placeholder="http://localhost:1234/v1/chat/completions">
+                            </div>
+                            <small style="color: var(--text-muted-light); font-size: 0.75rem; margin-top: 0.5rem; display: block;">LM Studio default. Also works with llama.cpp (8080), vLLM, OpenAI, etc.</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SDLXLIFF File Upload -->
+                <div class="file-upload" id="dualPassFileUpload" onclick="document.getElementById('dualPassFileInput').click()" style="margin-bottom: 20px;">
+                    <div class="upload-icon">
+                        <span class="material-symbols-outlined">upload_file</span>
+                    </div>
+                    <h3>Drop .sdlxliff file here</h3>
+                    <p>Only SDLXLIFF files are supported for dual-pass</p>
+                    <div class="browse-btn">Browse</div>
+                    <input type="file" id="dualPassFileInput" accept=".sdlxliff" style="display: none;" onchange="handleDualPassFileSelect(event)">
+                </div>
+                <div id="dualPassFileName" style="display: none; margin-bottom: 15px; padding: 10px; background: var(--bg-light); border-radius: 12px; font-weight: 600; color: var(--text-dark);"></div>
+
+                <!-- Model Refresh row -->
+                <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
+                    <button class="btn btn-secondary" onclick="refreshDualPassModels()" title="Refresh model list" style="padding: 6px 14px; font-size: 0.8rem; display: flex; align-items: center; gap: 6px;">
+                        <span class="material-symbols-outlined" style="font-size: 1rem;">refresh</span>
+                        Refresh Models
+                    </button>
+                </div>
+
+                <!-- Pass 1 (Translation) Settings -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 20px;">
+                    <fieldset style="border: 1px solid var(--border-light); border-radius: 16px; padding: 15px;">
+                        <legend style="font-weight: 700; color: var(--text-dark); padding: 0 8px;">Pass 1 — Translation</legend>
+
+                        <div class="form-group" style="margin-bottom: 12px;">
+                            <label>Model</label>
+                            <div class="neu-inset-light">
+                                <select class="form-control" id="dualPass1Model">
+                                    <option value="">Loading...</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Pass 1 Instructions</label>
+                            <div class="neu-inset-light">
+                                <textarea class="form-control" id="dualPassPass1Instructions" rows="9"
+                                          placeholder="e.g. Translate literally, preserve sentence structure. Use formal register."
+                                          style="resize: vertical; min-height: 160px;"></textarea>
+                            </div>
+                            <small style="color: var(--text-muted-light); font-size: 0.75rem; margin-top: 4px; display: block;">Sent to the translation model as extra instructions.</small>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 12px; margin-bottom: 0;">
+                            <label style="display: flex; justify-content: space-between; align-items: center;">
+                                Temperature
+                                <code id="dualPassPass1TempVal" style="font-size: 0.85rem; background: var(--bg-light); padding: 1px 6px; border-radius: 6px;">0.40</code>
+                            </label>
+                            <input type="range" id="dualPassPass1Temp" min="0" max="2" step="0.05" value="0.4"
+                                   oninput="document.getElementById('dualPassPass1TempVal').textContent = parseFloat(this.value).toFixed(2)"
+                                   style="width: 100%; margin-top: 6px; accent-color: var(--primary);">
+                            <small style="color: var(--text-muted-light); font-size: 0.75rem; margin-top: 2px; display: block;">Overrides LM Studio temperature.</small>
+                        </div>
+                    </fieldset>
+
+                    <fieldset style="border: 1px solid var(--border-light); border-radius: 16px; padding: 15px;">
+                        <legend style="font-weight: 700; color: var(--text-dark); padding: 0 8px;">Pass 2 — Surgical Polish</legend>
+
+                        <div class="form-group" style="margin-bottom: 12px;">
+                            <label>Model</label>
+                            <div class="neu-inset-light">
+                                <select class="form-control" id="dualPass2Model">
+                                    <option value="">Loading...</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Pass 2 Instructions</label>
+                            <div class="neu-inset-light">
+                                <textarea class="form-control" id="dualPassPolishInstructions" rows="9"
+                                          placeholder="e.g. Use formal register. Preserve all proper nouns unchanged. Keep sentences concise."
+                                          style="resize: vertical; min-height: 160px;"></textarea>
+                            </div>
+                            <small style="color: var(--text-muted-light); font-size: 0.75rem; margin-top: 4px; display: block;">Sent to the polish model. If the draft is accurate it will be kept unchanged.</small>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 12px; margin-bottom: 0;">
+                            <label style="display: flex; justify-content: space-between; align-items: center;">
+                                Temperature
+                                <code id="dualPassPass2TempVal" style="font-size: 0.85rem; background: var(--bg-light); padding: 1px 6px; border-radius: 6px;">0.10</code>
+                            </label>
+                            <input type="range" id="dualPassPass2Temp" min="0" max="2" step="0.05" value="0.1"
+                                   oninput="document.getElementById('dualPassPass2TempVal').textContent = parseFloat(this.value).toFixed(2)"
+                                   style="width: 100%; margin-top: 6px; accent-color: var(--primary);">
+                            <small style="color: var(--text-muted-light); font-size: 0.75rem; margin-top: 2px; display: block;">Overrides LM Studio temperature.</small>
+                        </div>
+                    </fieldset>
+                </div>
+
+                <!-- Termbase for Dual-Pass -->
+                <div style="margin-bottom: 16px; padding: 14px; border: 1px solid var(--border-light); border-radius: 12px; background: var(--bg-light);">
+                    <label style="font-weight: 600; color: var(--text-dark); margin-bottom: 8px; display: block;">Termbase / Glossary (Optional)</label>
+                    <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 5px;">
+                        <input type="text" id="dpTermbaseFilename" class="form-control"
+                               placeholder="No termbase loaded" readonly
+                               style="flex: 1; margin-bottom: 0; cursor: default; background: var(--bg-card); color: var(--text-muted-light);">
+                        <button type="button" id="dpTermbaseUploadBtn"
+                                style="padding: 6px 12px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: 0.875rem;"
+                                title="Upload termbase CSV">Browse</button>
+                        <button type="button" id="dpTermbaseClearBtn"
+                                style="padding: 6px 10px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; display: none;"
+                                title="Remove termbase">&#x2715;</button>
+                    </div>
+                    <input type="file" id="dpTermbaseFileInput" accept=".csv" style="display: none;">
+                    <div id="dpTermbaseStatus" style="font-size: 0.8125rem; color: var(--text-muted-light); margin-top: 4px;"></div>
+                    <p style="margin: 5px 0 0 0; font-size: 0.8125rem; color: var(--text-muted-light);">3-column CSV: <strong>German term</strong>, <strong>required English translation</strong>, <strong>notes</strong>. Applied to both Pass 1 (translation) and Pass 2 (polish).</p>
+                </div>
+
+                <!-- Start / Cancel Buttons -->
+                <div style="display: flex; gap: 12px; justify-content: center; margin-bottom: 20px;">
+                    <button class="btn btn-primary" id="dualPassStartBtn" onclick="startDualPass()" disabled>
+                        <span class="material-symbols-outlined">play_circle</span>
+                        Start Dual-Pass
+                    </button>
+                    <button class="btn btn-secondary" id="dualPassCancelBtn" onclick="cancelDualPass()" style="display: none;">
+                        <span class="material-symbols-outlined">cancel</span>
+                        Cancel
+                    </button>
+                </div>
+
+                <!-- Progress -->
+                <div id="dualPassProgressSection" style="display: none; margin-bottom: 20px;">
+                    <h4 style="margin: 0 0 10px 0; color: var(--text-dark); font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                        <span class="material-symbols-outlined">monitoring</span>
+                        Dual-Pass Progress
+                        <span id="dualPassProgressLabel" style="font-weight: 400; font-size: 0.85rem; color: var(--text-muted-light); margin-left: 0.5rem;"></span>
+                    </h4>
+                    <div class="progress-bar-container" style="margin-bottom: 14px;">
+                        <div class="progress-bar" id="dualPassProgressBar" style="width: 0%">0%</div>
+                    </div>
+
+                    <!-- Live segment display -->
+                    <div id="dualPassLiveSegment" style="display: none; border: 1px solid var(--border-light); border-radius: 12px; overflow: hidden; font-size: 0.82rem;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0;">
+                            <div style="padding: 10px 14px; background: var(--bg-light); border-right: 1px solid var(--border-light);">
+                                <div style="font-weight: 700; color: var(--text-muted-light); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">Source</div>
+                                <div id="dualPassLiveSrc" style="color: var(--text-dark); line-height: 1.5; word-break: break-word;"></div>
+                            </div>
+                            <div style="padding: 10px 14px; background: var(--bg-card);">
+                                <div style="font-weight: 700; color: var(--text-muted-light); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;" id="dualPassLiveTgtLabel">Translation</div>
+                                <div id="dualPassLiveTgt" style="color: var(--primary); line-height: 1.5; word-break: break-word;"></div>
+                            </div>
+                        </div>
+                        <!-- Pass 2 extra row: draft vs refined -->
+                        <div id="dualPassLivePass2Row" style="display: none; border-top: 1px solid var(--border-light); display: none;">
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0;">
+                                <div style="padding: 8px 14px; background: var(--bg-light); border-right: 1px solid var(--border-light);">
+                                    <div style="font-weight: 700; color: var(--text-muted-light); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">Draft (Pass 1)</div>
+                                    <div id="dualPassLiveDraft" style="color: var(--text-muted); line-height: 1.5; word-break: break-word;"></div>
+                                </div>
+                                <div style="padding: 8px 14px; background: var(--bg-card);">
+                                    <div style="font-weight: 700; color: var(--text-muted-light); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">Refined (Pass 2)</div>
+                                    <div id="dualPassLiveRefined" style="color: var(--primary); line-height: 1.5; word-break: break-word;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pass 1 Complete — Pause Screen -->
+                <div id="dualPassPauseSection" style="display: none; padding: 20px; background: var(--bg-light); border: 2px solid var(--primary); border-radius: 16px; margin-bottom: 20px; text-align: center;">
+                    <h4 style="margin: 0 0 10px 0; color: var(--primary); display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+                        <span class="material-symbols-outlined">pause_circle</span>
+                        Pass 1 Complete — Paused
+                    </h4>
+                    <p class="pause-info" style="color: var(--text-muted-light); font-size: 0.875rem; margin-bottom: 15px;">
+                        Segments translated. You can now unload Pass 1 model and load your Pass 2 model.
+                    </p>
+                    <button class="btn btn-primary" id="dualPassContinueBtn" onclick="continueDualPassPass2()" style="font-size: 1.1rem; padding: 12px 32px;">
+                        <span class="material-symbols-outlined">play_circle</span>
+                        Continue to Pass 2
+                    </button>
+                </div>
+
+                <!-- Result -->
+                <div id="dualPassResultSection" style="display: none; padding: 15px; background: var(--success-light-bg); border: 1px solid var(--success-light); border-radius: 16px;">
+                    <h4 style="margin: 0 0 10px 0; color: var(--success-light); display: flex; align-items: center; gap: 0.5rem;">
+                        <span class="material-symbols-outlined">check_circle</span>
+                        Dual-Pass Complete
+                    </h4>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <a id="dualPassDownloadXml" class="btn btn-primary" style="text-decoration: none;" download>
+                            <span class="material-symbols-outlined">download</span>
+                            Download SDLXLIFF
+                        </a>
+                        <a id="dualPassDownloadCsv" class="btn btn-secondary" style="text-decoration: none;" download>
+                            <span class="material-symbols-outlined">table_chart</span>
+                            Download Audit CSV
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Error -->
+                <div id="dualPassErrorSection" style="display: none; padding: 15px; background: #fee2e2; border: 1px solid #ef4444; border-radius: 16px;">
+                    <h4 style="margin: 0 0 5px 0; color: #991b1b; display: flex; align-items: center; gap: 0.5rem;">
+                        <span class="material-symbols-outlined">error</span>
+                        Error
+                    </h4>
+                    <p id="dualPassErrorText" style="margin: 0; color: #991b1b; font-size: 0.875rem;"></p>
+                </div>
+
+                <!-- ── File Management (bottom of Dual-Pass page) ── -->
+                <div style="margin-top: 40px; border-top: 2px solid var(--border-light); padding-top: 30px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <span class="material-symbols-outlined">folder_open</span>
+                            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-dark);">File Management</h3>
+                        </div>
+                        <button class="btn btn-secondary" onclick="refreshFileList()" title="Refresh file list" style="padding: 0.5rem 1rem;">
+                            <span class="material-symbols-outlined">refresh</span>
+                        </button>
+                    </div>
+                    <div id="dpFileManagementSection">
+                        <div class="file-actions" style="margin-bottom: 20px; display: flex; gap: 10px;">
+                            <button class="btn btn-primary" disabled id="dpBatchDownloadBtn" onclick="document.getElementById('batchDownloadBtn').click()">
+                                <span class="material-symbols-outlined">download</span>
+                                Download Selected (Zip)
+                            </button>
+                            <button class="btn btn-danger" disabled id="dpBatchDeleteBtn" onclick="document.getElementById('batchDeleteBtn').click()">
+                                <span class="material-symbols-outlined">delete</span>
+                                Delete Selected
+                            </button>
+                            <label style="margin-left: auto; display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                                <input type="checkbox" id="dpSelectAllFiles" onchange="document.getElementById('selectAllFiles').checked = this.checked; document.getElementById('selectAllFiles').dispatchEvent(new Event('change'));">
+                                Select All
+                            </label>
+                        </div>
+
+                        <div id="dpFileListLoading" style="text-align: center; padding: 20px;">
+                            <p>Loading files...</p>
+                        </div>
+
+                        <div id="dpFileManagementContainer" style="display: none;">
+                            <table class="file-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 40px;"></th>
+                                        <th>Filename</th>
+                                        <th>Type</th>
+                                        <th>Size</th>
+                                        <th>Modified</th>
+                                        <th style="text-align: center;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dpFileTableBody">
+                                </tbody>
+                            </table>
+                            <div id="dpFileListEmpty" style="text-align: center; padding: 40px; display: none;">
+                                <p style="color: var(--text-muted-light);">No files found in the translated files directory</p>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-light);">
+                            <p style="color: var(--text-muted-light); font-size: 0.875rem;">
+                                <strong>Total:</strong> <span id="dpTotalFileCount">0</span> files,
+                                <span id="dpTotalFileSize">0 MB</span>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Footer -->
@@ -643,5 +1064,91 @@
     <!-- Scripts -->
     <script src="/static/js/vendor/socket.io.min.js"></script>
     <script type="module" src="/static/js/index.js?v=20260202-002"></script>
+
+    <script>
+        function switchWorkflow(mode) {
+            const singleCard = document.getElementById('singlePassCard');
+            const dualCard = document.getElementById('dualPassCard');
+            const tabS = document.getElementById('tabSinglePass');
+            const tabD = document.getElementById('tabDualPass');
+            const topFM = document.getElementById('topFileManagementCard');
+            const activeStyle = {background: 'var(--primary-light)', color: 'white', boxShadow: '0 4px 14px rgba(54,118,216,0.4)', fontWeight: '700'};
+            const inactiveStyle = {background: 'transparent', color: 'var(--text-muted-light)', boxShadow: 'none', fontWeight: '600'};
+            if (mode === 'single') {
+                singleCard.style.display = '';
+                dualCard.style.display = 'none';
+                if (topFM) topFM.style.display = '';
+                Object.assign(tabS.style, activeStyle);
+                Object.assign(tabD.style, inactiveStyle);
+            } else {
+                singleCard.style.display = 'none';
+                dualCard.style.display = '';
+                if (topFM) topFM.style.display = 'none';
+                Object.assign(tabD.style, activeStyle);
+                Object.assign(tabS.style, inactiveStyle);
+                // Sync the dual-pass file management table from the main one on first open
+                dpSyncFileList();
+            }
+        }
+
+        function toggleDualPassSettings() {
+            const sec = document.getElementById('dualPassSettingsSection');
+            const icon = document.getElementById('dualPassSettingsIcon');
+            const hidden = sec.classList.toggle('hidden');
+            icon.textContent = hidden ? 'expand_more' : 'expand_less';
+        }
+
+        function dpUpdateProviderUI() {
+            const p = document.getElementById('dpLlmProvider').value;
+            const allGroups = ['dpOllamaSettings','dpGeminiSettings','dpOpenaiApiKeyGroup',
+                               'dpOpenrouterSettings','dpMistralSettings','dpDeepseekSettings','dpPoeSettings'];
+            allGroups.forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
+            document.getElementById('dpOpenaiEndpointRow').style.display = 'none';
+            if (p === 'ollama')      { document.getElementById('dpOllamaSettings').style.display = ''; }
+            else if (p === 'gemini') { document.getElementById('dpGeminiSettings').style.display = ''; }
+            else if (p === 'openai') { document.getElementById('dpOpenaiApiKeyGroup').style.display = ''; document.getElementById('dpOpenaiEndpointRow').style.display = ''; }
+            else if (p === 'openrouter') { document.getElementById('dpOpenrouterSettings').style.display = ''; }
+            else if (p === 'mistral')    { document.getElementById('dpMistralSettings').style.display = ''; }
+            else if (p === 'deepseek')   { document.getElementById('dpDeepseekSettings').style.display = ''; }
+            else if (p === 'poe')        { document.getElementById('dpPoeSettings').style.display = ''; }
+        }
+
+        // Sync the dual-pass file management panel from the hidden single-pass data
+        function dpSyncFileList() {
+            const srcBody = document.getElementById('fileTableBody');
+            const dstBody = document.getElementById('dpFileTableBody');
+            if (!srcBody || !dstBody) return;
+            dstBody.innerHTML = srcBody.innerHTML;
+            // Mirror totals
+            const tc = document.getElementById('totalFileCount');
+            const ts = document.getElementById('totalFileSize');
+            if (tc) document.getElementById('dpTotalFileCount').textContent = tc.textContent;
+            if (ts) document.getElementById('dpTotalFileSize').textContent = ts.textContent;
+            // Show/hide containers
+            const srcContainer = document.getElementById('fileManagementContainer');
+            const dstContainer = document.getElementById('dpFileManagementContainer');
+            const srcLoading = document.getElementById('fileListLoading');
+            const dstLoading = document.getElementById('dpFileListLoading');
+            if (srcContainer && dstContainer) dstContainer.style.display = srcContainer.style.display;
+            if (srcLoading && dstLoading) dstLoading.style.display = srcLoading.style.display;
+            const srcEmpty = document.getElementById('fileListEmpty');
+            const dstEmpty = document.getElementById('dpFileListEmpty');
+            if (srcEmpty && dstEmpty) dstEmpty.style.display = srcEmpty.style.display;
+            // Keep dp buttons state in sync with real buttons
+            const dl = document.getElementById('batchDownloadBtn');
+            const del = document.getElementById('batchDeleteBtn');
+            if (dl) document.getElementById('dpBatchDownloadBtn').disabled = dl.disabled;
+            if (del) document.getElementById('dpBatchDeleteBtn').disabled = del.disabled;
+        }
+
+        // Re-sync whenever the file list might update (called from refreshFileList)
+        const _origRefreshFileList = window.refreshFileList;
+        if (typeof _origRefreshFileList === 'function') {
+            window.refreshFileList = function() {
+                _origRefreshFileList();
+                setTimeout(dpSyncFileList, 1200);
+            };
+        }
+    </script>
 </body>
 </html>

@@ -216,7 +216,7 @@ class MistralProvider(LLMProvider):
         payload = {
             "model": self.model,
             "messages": messages,
-            "temperature": 0.3,
+            "temperature": self._temperature if hasattr(self, '_temperature') and self._temperature is not None else 0.3,
             "stream": False
         }
 

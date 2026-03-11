@@ -190,14 +190,16 @@ class SdlxliffAdapter(FormatAdapter):
         total_segments = len(self.segments)
 
         for index, (tu, mrk, source_text, seg_id) in enumerate(self.segments):
-            # Context from neighboring segments
-            context_before = ""
-            context_after = ""
+            # Context from up to 5 neighboring segments
+            context_before_parts = []
+            for j in range(max(0, index - 5), index):
+                context_before_parts.append(self.segments[j][2])
+            context_before = "\n".join(context_before_parts)
 
-            if index > 0:
-                context_before = self.segments[index - 1][2]  # source_text
-            if index < total_segments - 1:
-                context_after = self.segments[index + 1][2]  # source_text
+            context_after_parts = []
+            for j in range(index + 1, min(total_segments, index + 6)):
+                context_after_parts.append(self.segments[j][2])
+            context_after = "\n".join(context_after_parts)
 
             # Parse segment_id to get trans_unit_id and mid
             parts = seg_id.rsplit(":", 1)

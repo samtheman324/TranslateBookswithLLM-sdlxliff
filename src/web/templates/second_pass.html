@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Translate Books with LLMs</title>
+    <link rel="icon" type="image/png" href="/static/TBL-Logo-alpha.png">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Google Material Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header with Neumorphic Style -->
+        <header class="header">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <img src="/static/TBL-Logo-alpha.png" alt="TBL Logo" style="width: 100%; height: 100%; object-fit: contain;">
+                </div>
+                <div class="logo-text">
+                    <h2>TBL</h2>
+                    <p>Translate Books with LLMs</p>
+                </div>
+            </div>
+
+            <div class="status-section">
+                <div class="status-indicator">
+                    <div class="status-dot"></div>
+                    <span id="providerStatusText">LLM: Checking...</span>
+                </div>
+                <button class="btn btn-secondary" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle dark/light mode" style="padding: 0.75rem; margin-left: 1rem;">
+                    <span class="material-symbols-outlined" id="themeIcon">dark_mode</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+            <a href="/" class="btn btn-secondary" style="flex: 1; text-align: center; text-decoration: none; font-weight: bold; padding: 12px; opacity: 0.7;">Translation (Pass 1)</a>
+            <a href="/second_pass" class="btn btn-primary" style="flex: 1; text-align: center; text-decoration: none; font-weight: bold; padding: 12px;">Second Pass (Polish)</a>
+        </div>
+
+        <!-- SDLXLIFF LLM Proofreader -->
+        <div class="main-card" style="margin-bottom: 20px;">
+            <div class="card-body">
+                <h3>SDLXLIFF LLM Proofreader</h3>
+                <p style="margin-bottom: 15px; color: var(--text-muted);">Upload a translated .sdlxliff file. The LLM will proofread each translation segment and correct spelling, grammar, and accuracy errors, then output a refined .sdlxliff and a change-log CSV.</p>
+
+                <div style="margin-bottom: 15px;">
+                    <label>Translated File (.sdlxliff)</label>
+                    <input type="file" id="sdlxliffFile" accept=".sdlxliff" class="form-control" style="padding: 10px;">
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label>API Endpoint (LM Studio)</label>
+                    <input type="text" id="apiEndpoint" class="form-control" value="http://localhost:1234/v1/chat/completions" placeholder="http://localhost:1234/v1/chat/completions">
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                        <label style="margin: 0;">Model</label>
+                        <button type="button" id="btnRefreshModels" class="btn btn-secondary" style="padding: 4px 12px; font-size: 0.8rem; display: flex; align-items: center; gap: 6px;">
+                            <span class="material-symbols-outlined" style="font-size: 1rem;">refresh</span>
+                            Refresh Models
+                        </button>
+                    </div>
+                    <select id="model" class="form-control">
+                        <option value="">Loading models...</option>
+                    </select>
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label>AI Instructions (Optional)</label>
+                    <textarea id="instructions" class="form-control" placeholder="e.g. Follow the attached glossary, use formal tone..." style="height: 48px;"></textarea>
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label>Termbase / Glossary (Optional)</label>
+                    <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 5px;">
+                        <input type="text" id="sp2TermbaseFilename" class="form-control"
+                               placeholder="No termbase loaded" readonly
+                               style="flex: 1; cursor: default; background: var(--bg-light); color: var(--text-muted);">
+                        <button type="button" id="sp2TermbaseUploadBtn" class="btn btn-secondary"
+                                style="padding: 6px 12px; white-space: nowrap;">Browse</button>
+                        <button type="button" id="sp2TermbaseClearBtn" class="btn btn-secondary"
+                                style="padding: 6px 10px; display: none;">&#x2715;</button>
+                    </div>
+                    <input type="file" id="sp2TermbaseFileInput" accept=".csv" style="display: none;">
+                    <div id="sp2TermbaseStatus" style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 4px;"></div>
+                    <small style="color: var(--text-muted); font-size: 0.8125rem; display: block; margin-top: 4px;">3-column CSV: German term, English translation, notes. Approved terms are injected into the proofread prompt.</small>
+                </div>
+
+                <div style="margin-top: 15px;">
+                    <button class="btn btn-primary" id="btnRun" style="width: 100%;" disabled>Run SDLXLIFF Proofreader</button>
+                </div>
+                <div id="statusArea" style="margin-top: 15px; font-weight: bold;"></div>
+            </div>
+        </div>
+    </div> <!-- close container -->
+    <footer class="app-footer">
+        <p>
+            <a href="https://github.com/hydropix/TranslateBookWithLLM" target="_blank" rel="noopener noreferrer">
+                View on GitHub
+            </a>
+            <span class="footer-separator">|</span>
+            <a href="https://github.com/hydropix/TranslateBookWithLLM/issues/new" target="_blank" rel="noopener noreferrer" title="Report a bug">
+                <span class="material-symbols-outlined" style="font-size: 1rem; vertical-align: middle;">bug_report</span>
+                Found a bug? Squash it!
+            </a>
+            <span class="footer-separator">|</span>
+            <a href="https://github.com/hydropix/TranslateBookWithLLM/discussions/new?category=ideas" target="_blank" rel="noopener noreferrer" title="Suggest a feature">
+                <span class="material-symbols-outlined" style="font-size: 1rem; vertical-align: middle;">lightbulb</span>
+                Got a brilliant idea? Share it!
+            </a>
+        </p>
+        <div class="sponsor-section" style="margin-top: 1.5rem; display: flex; justify-content: center;">
+            <iframe src="https://github.com/sponsors/hydropix/card" title="Sponsor hydropix" height="225" width="600" style="border: 0; max-width: 100%;"></iframe>
+            <a href="https://github.com/sponsors/hydropix" target="_blank" rel="noopener noreferrer" class="sponsor-link">
+                <span class="material-symbols-outlined">favorite</span>
+                Sponsor this project on GitHub
+            </a>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="/static/js/vendor/socket.io.min.js"></script>
+    <script type="module" src="/static/js/index.js?v=20260202-002"></script>
+    <script src="/static/js/second_pass.js"></script>
+</body>
+</html>

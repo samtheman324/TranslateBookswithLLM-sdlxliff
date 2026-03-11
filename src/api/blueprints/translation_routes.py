@@ -82,6 +82,8 @@ def create_translation_blueprint(state_manager, start_translation_job):
             'prompt_options': data.get('prompt_options', {}),
             # Bilingual output (original + translation interleaved)
             'bilingual_output': data.get('bilingual_output', False),
+            # Termbase: path to uploaded CSV (optional)
+            'termbase_path': data.get('termbase_path', ''),
             # TTS configuration
             'tts_enabled': data.get('tts_enabled', False),
             'tts_config': TTSConfig.from_web_request(data).to_dict() if data.get('tts_enabled') else None

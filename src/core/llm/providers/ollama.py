@@ -274,14 +274,19 @@ class OllamaProvider(LLMProvider):
         # - UNCONTROLLABLE: use think=true to cleanly separate thinking into dedicated field
         # - CONTROLLABLE: use think=false to disable thinking
         # - STANDARD: don't include think param (model doesn't support it)
+        options = {
+            "num_ctx": self.context_window,
+            "truncate": False
+        }
+        # Inject temperature if set by dual-pass or other callers
+        if hasattr(self, '_temperature') and self._temperature is not None:
+            options["temperature"] = self._temperature
+
         payload = {
             "model": self.model,
             "messages": messages,
             "stream": True,  # Enable streaming for real-time token monitoring
-            "options": {
-                "num_ctx": self.context_window,
-                "truncate": False
-            },
+            "options": options,
         }
 
         # Only add think param if model supports it
