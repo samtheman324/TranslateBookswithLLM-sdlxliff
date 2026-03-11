@@ -18,7 +18,8 @@ from .blueprints import (
     create_translation_blueprint,
     create_file_blueprint,
     create_security_blueprint,
-    create_tts_blueprint
+    create_tts_blueprint,
+    create_dual_pass_blueprint
 )
 
 
@@ -55,6 +56,10 @@ def configure_routes(app, state_manager, output_dir, start_translation_job, sock
     if socketio:
         tts_bp = create_tts_blueprint(output_dir, socketio)
         app.register_blueprint(tts_bp)
+
+    # Register dual-pass workflow routes
+    dual_pass_bp = create_dual_pass_blueprint(socketio)
+    app.register_blueprint(dual_pass_bp)
 
     # Register error handlers
     _register_error_handlers(app)

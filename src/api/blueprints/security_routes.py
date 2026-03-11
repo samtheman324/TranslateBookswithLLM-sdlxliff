@@ -160,6 +160,84 @@ def create_security_blueprint(output_dir):
                 "details": "Please try again or contact support"
             }), 500
 
+    @bp.route('/api/upload-termbase', methods=['POST'])
+    def upload_termbase():
+        """Upload a termbase CSV file (4-column: source, target, reserved, notes)."""
+
+        client_ip = get_client_ip(request)
+        if not rate_limiter.is_allowed(client_ip):
+            return jsonify({
+                "error": "Rate limit exceeded. Please wait before uploading again.",
+                "remaining_requests": rate_limiter.get_remaining_requests(client_ip)
+            }), 429
+
+        if 'file' not in request.files:
+            return jsonify({"error": "No file part in request"}), 400
+
+        file = request.files['file']
+        if not file or file.filename == '':
+            return jsonify({"error": "No file selected"}), 400
+
+        if not file.filename.lower().endswith('.csv'):
+            return jsonify({"error": "Only CSV files are accepted for termbases"}), 400
+
+        if len(file.filename) > 255:
+            return jsonify({"error": "Filename too long"}), 400
+
+        try:
+            file_data = file.read()
+            if len(file_data) == 0:
+                return jsonify({"error": "Empty file not allowed"}), 400
+
+            # Reuse the standard secure file handler for path-safe storage
+            validation_result = secure_file_handler.validate_and_save_file(
+                file_data, file.filename
+            )
+
+            if not validation_result.is_valid:
+                return jsonify({
+                    "error": validation_result.error_message,
+                    "details": "Termbase file validation failed"
+                }), 400
+
+            # Quick parse to give early feedback on row count
+            import csv as _csv, io as _io
+            try:
+                text = file_data.decode('utf-8-sig')
+            except UnicodeDecodeError:
+                text = file_data.decode('latin-1', errors='replace')
+
+            row_count = 0
+            for row in _csv.reader(_io.StringIO(text)):
+                if len(row) >= 2 and row[0].strip() and row[1].strip():
+                    row_count += 1
+
+            current_app.logger.info(
+                f"Termbase uploaded: {file.filename} -> {validation_result.file_path.name}, "
+                f"{row_count} terms, IP: {client_ip}"
+            )
+
+            return jsonify({
+                "success": True,
+                "file_path": str(validation_result.file_path),
+                "filename": file.filename,
+                "secure_filename": validation_result.file_path.name,
+                "term_count": row_count
+            }), 200
+
+        except SecurityError as e:
+            current_app.logger.warning(
+                f"Security violation in termbase upload: {str(e)}, IP: {client_ip}"
+            )
+            return jsonify({"error": "Security validation failed", "details": str(e)}), 403
+
+        except Exception as e:
+            current_app.logger.error(f"Termbase upload error: {str(e)}, IP: {client_ip}")
+            return jsonify({
+                "error": "Upload failed due to server error",
+                "details": "Please try again or contact support"
+            }), 500
+
     @bp.route('/api/security/cleanup', methods=['POST'])
     def cleanup_old_files():
         """Clean up old uploaded files (admin endpoint)"""

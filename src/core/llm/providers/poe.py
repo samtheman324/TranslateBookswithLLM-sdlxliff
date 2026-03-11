@@ -348,7 +348,7 @@ class PoeProvider(LLMProvider):
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "temperature": 0.3,  # Lower temperature for translation consistency
+            "temperature": self._temperature if hasattr(self, '_temperature') and self._temperature is not None else 0.3,
         }
 
         client = await self._get_client()

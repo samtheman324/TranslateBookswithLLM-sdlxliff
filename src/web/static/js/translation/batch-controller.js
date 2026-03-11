@@ -46,7 +46,6 @@ function getTranslationConfig(file) {
         refine: DomHelpers.getElement('refineTranslation')?.checked || false,
         custom_instruction_file: DomHelpers.getValue('customInstructionSelect') || ''
     };
-
     // Get TTS configuration
     const ttsEnabled = DomHelpers.getElement('ttsEnabled')?.checked || false;
 
@@ -68,6 +67,8 @@ function getTranslationConfig(file) {
         output_filename: file.outputFilename,
         file_type: file.fileType,
         prompt_options: promptOptions,
+        // Termbase path (server-side CSV path, empty = none)
+        termbase_path: StateManager.getState('termbase.path') || '',
         bilingual_output: DomHelpers.getElement('bilingualMode')?.checked || false,
         tts_enabled: ttsEnabled,
         tts_voice: ttsEnabled ? (DomHelpers.getValue('ttsVoice') || '') : '',
