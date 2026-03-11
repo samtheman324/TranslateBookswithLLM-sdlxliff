@@ -22,7 +22,6 @@ from werkzeug.utils import secure_filename
 from src.config import OUTPUT_DIR
 from src.core.llm_client import LLMClient
 from src.core.second_pass.dual_pass_processor import DualPassProcessor
-from src.core.quality_scorer import CometKiwiScorer
 from src.utils.termbase import load_termbase, find_relevant_terms, format_termbase_section
 
 logger = logging.getLogger(__name__)
@@ -31,17 +30,6 @@ logger = logging.getLogger(__name__)
 def create_dual_pass_blueprint(socketio=None):
     bp = Blueprint('dual_pass', __name__)
     job_statuses = {}
-
-    # Shared COMET-Kiwi scorer instance (lazy-loaded on first use)
-    _scorer = None
-
-    def _get_scorer(threshold=0.80):
-        nonlocal _scorer
-        if _scorer is None:
-            # Set the HF token for gated model access
-            os.environ['HF_TOKEN'] = os.environ.get('HF_TOKEN', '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')
-            _scorer = CometKiwiScorer(threshold=threshold)
-        return _scorer
 
     def _load_termbase_safe(termbase_path):
         """Load a termbase CSV, enforcing that it lives inside the uploads folder."""
@@ -130,8 +118,7 @@ def create_dual_pass_blueprint(socketio=None):
             except (ValueError, AttributeError):
                 pass
 
-        def on_progress(current, total, src_text=None, translation=None,
-                        comet_score=None, segment_state=None, quality_rating=None):
+        def on_progress(current, total, src_text=None, translation=None):
             if job_statuses.get(job_id, {}).get('cancelled'):
                 raise _JobCancelled()
             pct = int((current / total) * 100) if total else 0
@@ -140,10 +127,7 @@ def create_dual_pass_blueprint(socketio=None):
                 socketio.emit('dual_pass_progress',
                               {'job_id': job_id, 'progress': pct,
                                'current': current, 'total': total, 'phase': 'pass1',
-                               'src_text': src_text, 'translation': translation,
-                               'comet_score': round(comet_score, 4) if comet_score is not None else None,
-                               'segment_state': segment_state,
-                               'quality_rating': quality_rating})
+                               'src_text': src_text, 'translation': translation})
 
         # Pass 1: translate
         async def translate_fn(src_text, src_lang, tgt_lang):
@@ -174,11 +158,8 @@ def create_dual_pass_blueprint(socketio=None):
         try:
             pass1_xml = os.path.join(OUTPUT_DIR, f"pass1_{filename}")
 
-            # Initialize quality scorer (lazy-loads model on first call)
-            scorer = _get_scorer(threshold=0.80)
-
             processor = DualPassProcessor(input_path, translate_fn, polish_fn_stub,
-                                          polish_instructions, scorer=scorer)
+                                          polish_instructions)
 
             pass1_result = asyncio.run(processor.run_pass1(pass1_xml, progress_callback=on_progress))
 
@@ -204,17 +185,13 @@ def create_dual_pass_blueprint(socketio=None):
                 'drafts_file': f"drafts_{job_id}.json",
                 'form_file': f"form_{job_id}.json",
                 'total_segments': pass1_result['total'],
-                'accepted': pass1_result.get('accepted', 0),
-                'needs_review': pass1_result.get('needs_review', 0),
             }
 
             if socketio:
                 socketio.emit('dual_pass_progress',
                               {'job_id': job_id, 'progress': 100,
                                'status': 'pass1_complete', 'phase': 'pass1',
-                               'total_segments': pass1_result['total'],
-                               'accepted': pass1_result.get('accepted', 0),
-                               'needs_review': pass1_result.get('needs_review', 0)})
+                               'total_segments': pass1_result['total']})
 
         except _JobCancelled:
             logger.info("Dual-pass Pass 1 job %s cancelled", job_id)
@@ -344,7 +321,7 @@ def create_dual_pass_blueprint(socketio=None):
 
         try:
             processor = DualPassProcessor(pass1_xml_path, translate_fn_stub, polish_fn,
-                                          polish_instructions, scorer=_get_scorer())
+                                          polish_instructions)
 
             out_xml = os.path.join(OUTPUT_DIR, f"dualpass_{filename}")
             out_csv = os.path.join(OUTPUT_DIR, f"audit_dualpass_{filename}.csv")

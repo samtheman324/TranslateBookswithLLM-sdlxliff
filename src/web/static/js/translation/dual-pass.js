@@ -168,7 +168,6 @@ async function startDualPass() {
     if (progressBar) { progressBar.style.width = '0%'; progressBar.textContent = '0%'; }
     if (progressLabel) progressLabel.textContent = 'Pass 1 — Translating...';
     _hideLiveSegment();
-    _resetScoringStats();
 
     const btn = document.getElementById('dualPassStartBtn');
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="material-symbols-outlined">hourglass_top</span> Pass 1 Running...'; }
@@ -230,8 +229,8 @@ function handleProgress(data) {
         if (progressBar) { progressBar.style.width = '100%'; progressBar.textContent = '100%'; }
         if (progressLabel) progressLabel.textContent = 'Pass 1 Complete — Paused';
         _hideLiveSegment();
-        _showPauseScreen(data.total_segments, data.accepted, data.needs_review);
-        MessageLogger.addLog(`Pass 1 complete. ${data.accepted || 0} accepted (≥0.80), ${data.needs_review || 0} need Pass 2 review.`);
+        _showPauseScreen(data.total_segments);
+        MessageLogger.addLog(`Pass 1 complete. ${data.total_segments} segments translated.`);
         return;
     }
 
@@ -270,73 +269,16 @@ function handleProgress(data) {
         progressLabel.textContent = `${phaseLabel}: Segment ${data.current} / ${data.total}`;
     }
 
-    // Update scoring stats bar during Pass 1
-    if (phase === 'pass1') {
-        _updateScoringStats(data);
-    }
-
     // Live segment text
     if (data.src_text) {
-        _showLiveSegment(phase, data.src_text, data.translation, data.draft, data.refined,
-                         data.comet_score, data.segment_state, data.quality_rating);
-    }
-}
-
-/**
- * Running counts for scoring stats
- */
-let _scoringStats = { accepted: 0, needsReview: 0, total: 0, scoreSum: 0 };
-
-function _resetScoringStats() {
-    _scoringStats = { accepted: 0, needsReview: 0, total: 0, scoreSum: 0 };
-    const el = document.getElementById('dualPassScoringStats');
-    if (el) el.style.display = 'none';
-}
-
-function _updateScoringStats(data) {
-    if (data.comet_score == null) return;
-    const el = document.getElementById('dualPassScoringStats');
-    if (!el) return;
-    el.style.display = 'flex';
-
-    _scoringStats.total = data.current || (_scoringStats.total + 1);
-    _scoringStats.scoreSum += data.comet_score;
-    if (data.segment_state === 'translated') {
-        _scoringStats.accepted = (_scoringStats.accepted || 0);
-        // Recount from server progress
-    }
-    if (data.segment_state === 'needs-review-translation') {
-        _scoringStats.needsReview = (_scoringStats.needsReview || 0);
-    }
-
-    // Use cumulative counts from progress data
-    const accepted = document.getElementById('dualPassAcceptedCount');
-    const needsReview = document.getElementById('dualPassNeedsReviewCount');
-    const avgScore = document.getElementById('dualPassAvgScore');
-
-    const acc = data.segment_state === 'translated' ? 1 : 0;
-    const nr = data.segment_state === 'needs-review-translation' ? 1 : 0;
-
-    // Increment from stored state
-    if (accepted) {
-        const prev = parseInt(accepted.textContent) || 0;
-        accepted.textContent = prev + acc;
-    }
-    if (needsReview) {
-        const prev = parseInt(needsReview.textContent) || 0;
-        needsReview.textContent = prev + nr;
-    }
-    if (avgScore) {
-        const avg = _scoringStats.scoreSum / _scoringStats.total;
-        avgScore.textContent = avg.toFixed(4);
+        _showLiveSegment(phase, data.src_text, data.translation, data.draft, data.refined);
     }
 }
 
 /**
  * Show the live segment preview panel with scoring data
  */
-function _showLiveSegment(phase, srcText, translation, draft, refined,
-                          cometScore, segmentState, qualityRating) {
+function _showLiveSegment(phase, srcText, translation, draft, refined) {
     const panel = document.getElementById('dualPassLiveSegment');
     const srcEl = document.getElementById('dualPassLiveSrc');
     const tgtEl = document.getElementById('dualPassLiveTgt');
@@ -344,7 +286,6 @@ function _showLiveSegment(phase, srcText, translation, draft, refined,
     const pass2Row = document.getElementById('dualPassLivePass2Row');
     const draftEl = document.getElementById('dualPassLiveDraft');
     const refinedEl = document.getElementById('dualPassLiveRefined');
-    const scoreRow = document.getElementById('dualPassLiveScoreRow');
 
     if (!panel) return;
     panel.style.display = 'block';
@@ -366,35 +307,6 @@ function _showLiveSegment(phase, srcText, translation, draft, refined,
         if (tgtLabel) tgtLabel.textContent = 'Translation';
         if (tgtEl) { tgtEl.style.color = 'var(--primary)'; tgtEl.textContent = translation || ''; }
         if (pass2Row) pass2Row.style.display = 'none';
-
-        // Show COMET score row during Pass 1
-        if (scoreRow && cometScore != null) {
-            scoreRow.style.display = 'block';
-            const scoreValEl = document.getElementById('dualPassLiveScoreVal');
-            const stateEl = document.getElementById('dualPassLiveState');
-            const ratingEl = document.getElementById('dualPassLiveRating');
-
-            if (scoreValEl) scoreValEl.textContent = cometScore.toFixed(4);
-            if (stateEl) {
-                if (segmentState === 'translated') {
-                    stateEl.textContent = '✅ Accepted';
-                    stateEl.style.color = 'var(--success-light, #22c55e)';
-                } else {
-                    stateEl.textContent = '🔄 Needs Review → Pass 2';
-                    stateEl.style.color = 'var(--warning, #f59e0b)';
-                }
-            }
-            if (ratingEl) {
-                ratingEl.textContent = qualityRating || '';
-                // Color by quality
-                if (cometScore >= 0.90) ratingEl.style.color = '#16a34a';
-                else if (cometScore >= 0.80) ratingEl.style.color = '#22c55e';
-                else if (cometScore >= 0.70) ratingEl.style.color = '#f59e0b';
-                else ratingEl.style.color = '#ef4444';
-            }
-        } else if (scoreRow) {
-            scoreRow.style.display = 'none';
-        }
     }
 }
 
@@ -439,20 +351,13 @@ async function _pollStatus(jobId) {
     setTimeout(poll, POLL_MS);
 }
 
-function _showPauseScreen(totalSegments, accepted, needsReview) {
+function _showPauseScreen(totalSegments) {
     const section = document.getElementById('dualPassPauseSection');
     if (section) {
         section.style.display = 'block';
         const info = section.querySelector('.pause-info');
         if (info) {
-            if (accepted != null && needsReview != null) {
-                info.innerHTML = `<strong>${totalSegments}</strong> segments translated. ` +
-                    `<span style="color: var(--success-light, #22c55e); font-weight: 700;">✅ ${accepted} accepted</span> (score ≥ 0.80) &mdash; ` +
-                    `<span style="color: var(--warning, #f59e0b); font-weight: 700;">🔄 ${needsReview} need Pass 2 review</span>.` +
-                    `<br>You can now unload Pass 1 model and load your Pass 2 model.`;
-            } else {
-                info.textContent = `${totalSegments} segments translated. You can now unload Pass 1 model and load your Pass 2 model.`;
-            }
+            info.textContent = `${totalSegments} segments translated. You can now unload Pass 1 model and load your Pass 2 model.`;
         }
     }
     // Hide the start button while paused, keep cancel visible
